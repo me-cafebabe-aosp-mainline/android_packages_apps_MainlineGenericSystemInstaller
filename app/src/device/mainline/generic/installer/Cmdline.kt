@@ -26,3 +26,57 @@ fun Wizard.setToken(key: String, value: String?) {
     val rest = tokens().filter { !it.startsWith(key) }
     cmdline = (rest + listOfNotNull(value?.let { key + it })).joinToString(" ")
 }
+
+//
+// Who owns a parameter: the options page (managed), the media (basic), or the user (custom)
+//
+
+/** Parameters with a value that an option sets, or a number of them */
+private val MANAGED_KEYS = listOf(
+    "androidboot.lcd_density=",
+    "fbcon=rotate:",
+    "androidboot.prefer_drm_card_name=",
+    "androidboot.prefer_drm_render_name=",
+    "androidboot.first_stage_console=",
+    "androidboot.console=",
+    "androidboot.seriallogging",
+) + GRAPHICS_MODE_KEYS
+
+fun isManaged(token: String) =
+    ALL_TOGGLES.any { token in it.tokens } ||
+        MANAGED_KEYS.any { token.startsWith(it) } ||
+        token == "8250.nr_uarts=1" ||
+        serialConsolePort(token) != null
+
+private fun String.splitTokens() = trim().split(Regex("\\s+")).filter(String::isNotEmpty)
+
+/** What the options of this page set */
+fun Wizard.managedTokens() = tokens().filter(::isManaged)
+
+/** Of the default command line of the media, apart from the managed ones: not editable */
+fun Wizard.basicTokens() = probe.system.defaultCmdline.splitTokens().filter { !isManaged(it) }
+
+/** The rest: what the user added */
+fun Wizard.customTokens(): List<String> {
+    val basic = basicTokens().toSet()
+    return tokens().filter { !isManaged(it) && it !in basic }
+}
+
+/** Adds the parameters of text (split at spaces) that are not there yet */
+fun Wizard.addCustom(text: String) = editTokens(text.splitTokens(), emptyList())
+
+/** Replaces a custom parameter by the parameters of text, in the same place; none removes it */
+fun Wizard.replaceCustom(old: String, text: String) {
+    val tokens = tokens()
+    val at = tokens.indexOf(old)
+    if (at < 0) return
+    val new = text.splitTokens().filter { it == old || it !in tokens }
+    cmdline = (tokens.take(at) + new + tokens.drop(at + 1)).joinToString(" ")
+}
+
+/** The options as the media has them: the command line, and what the page switches */
+fun Wizard.resetOptions() {
+    cmdline = probe.system.defaultCmdline
+    bootEntries = true
+    allowDowngrade = false
+}

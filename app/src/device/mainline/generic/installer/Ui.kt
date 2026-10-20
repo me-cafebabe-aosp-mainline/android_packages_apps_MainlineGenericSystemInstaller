@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,10 +50,12 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +65,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +119,7 @@ fun Page(
     subtitle: String? = null,
     primary: Action?,
     secondary: Action?,
+    tertiary: Action? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -136,6 +141,11 @@ fun Page(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
+                    // At the start, apart from the buttons that move on
+                    tertiary?.let {
+                        TextButton(onClick = it.onClick, enabled = it.enabled) { Text(it.label) }
+                        Spacer(Modifier.weight(1f))
+                    }
                     secondary?.let { TextButton(onClick = it.onClick, enabled = it.enabled) { Text(it.label) } }
                     primary?.let {
                         Button(onClick = it.onClick, shapes = ButtonDefaults.shapes(), enabled = it.enabled) {
@@ -170,6 +180,53 @@ fun ListPage(
     }
 }
 
+/** One destination of the navigation rail */
+data class RailTab(val title: String, val icon: ImageVector)
+
+/** Like a list page, with a navigation rail at the start: each tab is a list of its own */
+@Composable
+fun RailPage(
+    title: String,
+    tabs: List<RailTab>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    primary: Action?,
+    secondary: Action?,
+    tertiary: Action? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    Page(title, null, primary, secondary, tertiary) { padding ->
+        Row(Modifier.fillMaxSize()) {
+            NavigationRail(
+                modifier = Modifier.padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
+                containerColor = Color.Transparent,
+            ) {
+                tabs.forEachIndexed { i, tab ->
+                    NavigationRailItem(
+                        selected = i == selected,
+                        onClick = { onSelect(i) },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(tab.title) },
+                    )
+                }
+            }
+            // A new list per tab, so it starts at the top
+            key(selected) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(
+                        start = 8.dp, end = 16.dp,
+                        top = padding.calculateTopPadding() + 8.dp,
+                        bottom = padding.calculateBottomPadding() + 16.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun Centered(content: @Composable () -> Unit) {
     Column(
@@ -192,32 +249,52 @@ data class Choice(
     val enabled: Boolean,
 )
 
+@Composable
+fun ChoiceRow(
+    index: Int,
+    count: Int,
+    selected: Boolean,
+    icon: ImageVector,
+    title: String,
+    summary: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    SegmentedListItem(
+        selected = selected,
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        enabled = enabled,
+        leadingContent = { IconBadge(icon, selected) },
+        trailingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        supportingContent = summary.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+    ) { Text(title) }
+}
+
 fun LazyListScope.choices(list: List<Choice>, selected: String, onSelect: (String) -> Unit) {
     itemsIndexed(list) { index, choice ->
-        val isSelected = choice.id == selected
-        SegmentedListItem(
-            selected = isSelected,
-            onClick = { onSelect(choice.id) },
-            shapes = ListItemDefaults.segmentedShapes(index, list.size),
-            enabled = choice.enabled,
-            leadingContent = { IconBadge(choice.icon, isSelected) },
-            trailingContent = { RadioButton(selected = isSelected, onClick = null, enabled = choice.enabled) },
-            supportingContent = choice.summary.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
-        ) { Text(choice.title) }
+        ChoiceRow(index, list.size, choice.id == selected, choice.icon, choice.title, choice.summary, choice.enabled) {
+            onSelect(choice.id)
+        }
     }
 }
 
 /** An on/off option */
 data class SwitchItem(val title: String, val summary: String, val checked: Boolean, val onChange: (Boolean) -> Unit)
 
+@Composable
+fun SwitchRow(index: Int, count: Int, title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    SegmentedListItem(
+        onClick = { onChange(!checked) },
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        supportingContent = { Text(summary) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    ) { Text(title) }
+}
+
 fun LazyListScope.switches(list: List<SwitchItem>) {
     itemsIndexed(list) { index, item ->
-        SegmentedListItem(
-            onClick = { item.onChange(!item.checked) },
-            shapes = ListItemDefaults.segmentedShapes(index, list.size),
-            supportingContent = { Text(item.summary) },
-            trailingContent = { Switch(checked = item.checked, onCheckedChange = null) },
-        ) { Text(item.title) }
+        SwitchRow(index, list.size, item.title, item.summary, item.checked, item.onChange)
     }
 }
 

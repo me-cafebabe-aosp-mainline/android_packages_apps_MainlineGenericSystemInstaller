@@ -59,6 +59,8 @@ class Wizard(val probe: ProbeResult) {
     var mode by mutableIntStateOf(InstallRequest.MODE_DISK)
     var target by mutableStateOf("")
     var cmdline by mutableStateOf(probe.system.defaultCmdline)
+    /** The tab of the options page, kept when going back and forth */
+    var optionsTab by mutableIntStateOf(0)
 
     // Whole disk
     var systemMount by mutableStateOf(Mount.PARTITIONS)
