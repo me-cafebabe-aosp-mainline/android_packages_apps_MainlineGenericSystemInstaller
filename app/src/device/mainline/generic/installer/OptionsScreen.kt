@@ -5,6 +5,8 @@
 
 package device.mainline.generic.installer
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +19,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -108,17 +118,39 @@ fun OptionsScreen(w: Wizard, onNext: () -> Unit, onBack: () -> Unit) {
             switches(switches)
         }
         item { SectionTitle(stringResource(R.string.cmdline)) }
-        item {
-            OutlinedTextField(
-                value = w.cmdline,
-                onValueChange = { w.cmdline = it },
-                supportingText = { Text(stringResource(R.string.cmdline_summary)) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        item { CmdlineField(w) }
     }
+}
+
+/**
+ * Once focused, the text field scrolls the page to its cursor whenever an option above changes the
+ * text. It got the focus without being tapped, so it is focusable only after a touch on it (or with
+ * a keyboard), and it loses the focus when something else changes the text.
+ */
+@Composable
+private fun CmdlineField(w: Wizard) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    var touched by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf(w.cmdline) }
+    LaunchedEffect(w.cmdline) { if (w.cmdline != typed) focus.clearFocus() }
+    OutlinedTextField(
+        value = w.cmdline,
+        onValueChange = { typed = it; w.cmdline = it },
+        supportingText = { Text(stringResource(R.string.cmdline_summary)) },
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+        minLines = 3,
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { if (!it.isFocused) touched = false }
+            .focusProperties { canFocus = touched || keyboard }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(pass = PointerEventPass.Initial)
+                    touched = true
+                }
+            },
+    )
 }
 
 //
