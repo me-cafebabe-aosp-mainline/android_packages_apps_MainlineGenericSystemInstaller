@@ -58,6 +58,8 @@ class InstallRun {
     var step by mutableStateOf("")
     /** cancel() is refused from here on */
     var destructive by mutableStateOf(false)
+    /** Only the boot parameters of an installation are changed */
+    var editing = false
     /** null while it runs. The progress page stays until Next. */
     var finished by mutableStateOf<Boolean?>(null)
     var error by mutableStateOf("")
@@ -78,10 +80,10 @@ fun ProgressScreen(run: InstallRun, onNext: () -> Unit, onCancel: () -> Unit) {
     val logState = rememberLazyListState()
     LaunchedEffect(run.log.size) { if (run.log.isNotEmpty()) logState.animateScrollToItem(run.log.lastIndex) }
     Page(
-        title = stringResource(R.string.progress_title),
+        title = stringResource(if (run.editing) R.string.progress_title_edit else R.string.progress_title),
         subtitle = when (run.finished) {
-            true -> stringResource(R.string.progress_done)
-            false -> stringResource(R.string.failed_title)
+            true -> stringResource(if (run.editing) R.string.progress_done_edit else R.string.progress_done)
+            false -> stringResource(if (run.editing) R.string.failed_title_edit else R.string.failed_title)
             null -> run.step.ifEmpty { null }
         },
         primary = Action(stringResource(R.string.next), run.finished != null, onNext),
@@ -131,13 +133,19 @@ fun ResultScreen(run: InstallRun, onSaveLog: (Uri) -> Unit, onRestart: () -> Uni
                 )
             }
             Text(
-                stringResource(if (success) R.string.done_title else R.string.failed_title),
+                stringResource(
+                    when {
+                        success -> if (run.editing) R.string.done_title_edit else R.string.done_title
+                        else -> if (run.editing) R.string.failed_title_edit else R.string.failed_title
+                    }
+                ),
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
             )
             SelectionContainer {
                 Text(
-                    if (success) stringResource(R.string.done_message) else run.error,
+                    if (success) stringResource(if (run.editing) R.string.done_message_edit else R.string.done_message)
+                    else run.error,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )

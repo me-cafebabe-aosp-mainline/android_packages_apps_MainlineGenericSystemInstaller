@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -56,11 +57,16 @@ fun ModesScreen(w: Wizard, onNext: () -> Unit, onClose: () -> Unit) {
             stringResource(R.string.mode_beside), stringResource(R.string.mode_beside_summary), s.sourceFound),
         Choice("${InstallRequest.MODE_UPGRADE}", Icons.Outlined.SystemUpdate,
             stringResource(R.string.mode_upgrade), stringResource(R.string.mode_upgrade_summary), s.sourceFound),
+        // Needs no source: it changes the entries of the installation
+        Choice("${InstallRequest.MODE_EDIT}", Icons.Outlined.Edit,
+            stringResource(R.string.mode_edit), stringResource(R.string.mode_edit_summary),
+            w.probe.installations.any { it.editable }),
     )
+    val enabledModes = modes.filter { it.enabled }.map { it.id.toInt() }
     ListPage(
         title = stringResource(R.string.app_name),
         subtitle = stringResource(R.string.system_subtitle, s.title, s.device, firmware),
-        primary = Action(stringResource(R.string.next), s.sourceFound, onNext),
+        primary = Action(stringResource(R.string.next), w.mode in enabledModes, onNext),
         secondary = Action(stringResource(R.string.close), onClick = onClose),
     ) {
         if (s.secureBoot == 1) item { Notice(stringResource(R.string.secure_boot_on)) }
@@ -123,11 +129,14 @@ private fun targetChoices(w: Wizard, context: Context): List<Choice> {
                 Installation.KIND_BESIDE -> R.string.kind_beside
                 else -> R.string.kind_package
             }
+            // An edit does not need to be upgradable, only to have entries
+            val usable = if (w.mode == InstallRequest.MODE_EDIT) it.editable else it.upgradable
+            val why = if (w.mode == InstallRequest.MODE_EDIT) it.editReason else it.reason
             Choice(
-                it.id, Icons.Outlined.SystemUpdate,
+                it.id, if (w.mode == InstallRequest.MODE_EDIT) Icons.Outlined.Edit else Icons.Outlined.SystemUpdate,
                 "${it.id} · ${context.getString(kind)}",
-                lines(context.getString(R.string.built, formatDate(it.buildDateUtc)), if (it.upgradable) "" else it.reason),
-                it.upgradable,
+                lines(context.getString(R.string.built, formatDate(it.buildDateUtc)), if (usable) "" else why),
+                usable,
             )
         }
     }
@@ -141,6 +150,7 @@ fun TargetsScreen(w: Wizard, onNext: () -> Unit, onBack: () -> Unit) {
     val title = when (w.mode) {
         InstallRequest.MODE_DISK -> R.string.target_disk
         InstallRequest.MODE_BESIDE -> R.string.target_beside
+        InstallRequest.MODE_EDIT -> R.string.target_edit
         else -> R.string.target_upgrade
     }
     ListPage(
@@ -161,9 +171,11 @@ fun TargetsScreen(w: Wizard, onNext: () -> Unit, onBack: () -> Unit) {
 fun ConfirmScreen(w: Wizard, onInstall: () -> Unit, onBack: () -> Unit) {
     var typed by remember { mutableStateOf("") }
     val title = w.probe.system.title
+    val editing = w.mode == InstallRequest.MODE_EDIT
     ListPage(
-        title = stringResource(R.string.confirm_title),
-        primary = Action(stringResource(R.string.install), !w.isDisk || typed == w.target, onInstall),
+        title = stringResource(if (editing) R.string.confirm_title_edit else R.string.confirm_title),
+        primary = Action(stringResource(if (editing) R.string.save else R.string.install),
+            !w.isDisk || typed == w.target, onInstall),
         secondary = Action(stringResource(R.string.back), onClick = onBack),
     ) {
         item {
@@ -178,6 +190,7 @@ fun ConfirmScreen(w: Wizard, onInstall: () -> Unit, onBack: () -> Unit) {
                     Notice(stringResource(R.string.confirm_disk, w.target, what))
                 }
                 InstallRequest.MODE_BESIDE -> Summary(stringResource(R.string.confirm_beside, title, w.target))
+                InstallRequest.MODE_EDIT -> Summary(stringResource(R.string.confirm_edit, w.target))
                 else -> Summary(stringResource(R.string.confirm_upgrade, w.target, title))
             }
         }

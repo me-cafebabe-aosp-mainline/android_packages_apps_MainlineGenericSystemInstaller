@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
 
     private fun start(w: Wizard) {
         val request = w.request()
-        val r = InstallRun()
+        val r = InstallRun().apply { editing = request.mode == InstallRequest.MODE_EDIT }
         run = r
         screen = Screen.PROGRESS
         val callback = object : IProgressCallback.Stub() {
@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                     w == null -> LoadingScreen()
                     s == Screen.MODES -> ModesScreen(w, onNext = { screen = Screen.TARGETS }, onClose = ::finish)
                     s == Screen.TARGETS -> TargetsScreen(w, onBack = ::back, onNext = {
+                        if (w.mode == InstallRequest.MODE_EDIT) w.beginEdit()
                         if (w.isDisk) {
                             w.keepSizesFor(w.target)
                             screen = Screen.PARTITIONS

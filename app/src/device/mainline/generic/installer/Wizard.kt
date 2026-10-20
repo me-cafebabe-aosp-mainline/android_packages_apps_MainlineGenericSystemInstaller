@@ -58,7 +58,17 @@ data class LayoutRow(val name: String, val layout: PartitionLayout) {
 class Wizard(val probe: ProbeResult) {
     var mode by mutableIntStateOf(InstallRequest.MODE_DISK)
     var target by mutableStateOf("")
-    var cmdline by mutableStateOf(probe.system.defaultCmdline)
+    private var installCmdline by mutableStateOf(probe.system.defaultCmdline)
+    private var editCmdline by mutableStateOf("")
+    private var editTarget = ""
+
+    /** The kernel command line: of the new installation, or of the installation being edited */
+    var cmdline: String
+        get() = if (mode == InstallRequest.MODE_EDIT) editCmdline else installCmdline
+        set(value) {
+            if (mode == InstallRequest.MODE_EDIT) editCmdline = value else installCmdline = value
+        }
+
     /** The tab of the options page, kept when going back and forth */
     var optionsTab by mutableIntStateOf(0)
 
@@ -81,6 +91,21 @@ class Wizard(val probe: ProbeResult) {
     var allowDowngrade by mutableStateOf(false)
 
     val isDisk get() = mode == InstallRequest.MODE_DISK
+
+    /** The installation being edited */
+    val editInstallation get() = probe.installations.firstOrNull { it.id == target }
+
+    /** What the options go back to: the command line of the media, or of the installation being edited */
+    val baseCmdline get() =
+        if (mode == InstallRequest.MODE_EDIT) editInstallation?.cmdline.orEmpty() else probe.system.defaultCmdline
+
+    /** Starts from the parameters of the installation chosen, unless it is the one edited before */
+    fun beginEdit() {
+        if (editTarget != target) {
+            editTarget = target
+            editCmdline = baseCmdline
+        }
+    }
 
     /** Sizes typed for another disk do not apply */
     fun keepSizesFor(disk: String) {
@@ -162,7 +187,9 @@ class Wizard(val probe: ProbeResult) {
         it.mode = mode
         it.target = target
         // Strings must not be null: the daemon side is not nullable
-        it.cmdline = cmdline.trim().takeIf { c -> c != probe.system.defaultCmdline }.orEmpty()
+        // An edit sends all of it, also none
+        it.cmdline = if (mode == InstallRequest.MODE_EDIT) cmdline.trim()
+                     else cmdline.trim().takeIf { c -> c != probe.system.defaultCmdline }.orEmpty()
         it.bootEntries = bootEntries
         it.allowDowngrade = allowDowngrade
         it.mountSystem = if (isDisk) systemMount.value() else ""

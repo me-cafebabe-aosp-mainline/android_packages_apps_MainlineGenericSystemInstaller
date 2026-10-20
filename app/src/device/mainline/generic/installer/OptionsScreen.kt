@@ -40,6 +40,7 @@ fun OptionsScreen(w: Wizard, onNext: () -> Unit, onBack: () -> Unit) {
     }
     val selected = w.optionsTab.coerceIn(0, tabs.lastIndex)
     var confirmReset by remember { mutableStateOf(false) }
+    val editing = w.mode == InstallRequest.MODE_EDIT
     RailPage(
         title = stringResource(R.string.options_title),
         tabs = tabs.map { RailTab(stringResource(it.title), it.icon) },
@@ -47,15 +48,21 @@ fun OptionsScreen(w: Wizard, onNext: () -> Unit, onBack: () -> Unit) {
         onSelect = { w.optionsTab = it },
         primary = Action(stringResource(R.string.next), onClick = onNext),
         secondary = Action(stringResource(R.string.back), onClick = onBack),
-        tertiary = Action(stringResource(R.string.reset_options)) { confirmReset = true },
+        tertiary = Action(stringResource(if (editing) R.string.reset_options_edit else R.string.reset_options)) {
+            confirmReset = true
+        },
     ) {
         tabs[selected].content(this, w)
     }
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text(stringResource(R.string.reset_options_title)) },
-            text = { Text(stringResource(R.string.reset_options_summary)) },
+            title = {
+                Text(stringResource(if (editing) R.string.reset_options_title_edit else R.string.reset_options_title))
+            },
+            text = {
+                Text(stringResource(if (editing) R.string.reset_options_summary_edit else R.string.reset_options_summary))
+            },
             confirmButton = {
                 TextButton(onClick = { w.resetOptions(); confirmReset = false }) {
                     Text(stringResource(R.string.reset_options_confirm))

@@ -53,8 +53,14 @@ private fun String.splitTokens() = trim().split(Regex("\\s+")).filter(String::is
 /** What the options of this page set */
 fun Wizard.managedTokens() = tokens().filter(::isManaged)
 
-/** Of the default command line of the media, apart from the managed ones: not editable */
-fun Wizard.basicTokens() = probe.system.defaultCmdline.splitTokens().filter { !isManaged(it) }
+/**
+ * Of the default command line of the media, apart from the managed ones: not editable. An
+ * installation being edited may not have all of them.
+ */
+fun Wizard.basicTokens(): List<String> {
+    val present = tokens().toSet()
+    return probe.system.defaultCmdline.splitTokens().filter { !isManaged(it) && it in present }
+}
 
 /** The rest: what the user added */
 fun Wizard.customTokens(): List<String> {
@@ -74,9 +80,9 @@ fun Wizard.replaceCustom(old: String, text: String) {
     cmdline = (tokens.take(at) + new + tokens.drop(at + 1)).joinToString(" ")
 }
 
-/** The options as the media has them: the command line, and what the page switches */
+/** The options as the media has them, or the installation being edited: the command line, and what the page switches */
 fun Wizard.resetOptions() {
-    cmdline = probe.system.defaultCmdline
+    cmdline = baseCmdline
     bootEntries = true
     allowDowngrade = false
 }

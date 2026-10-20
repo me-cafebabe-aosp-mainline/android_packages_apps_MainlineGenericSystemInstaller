@@ -23,10 +23,13 @@
     <string name="mode_beside_summary">Adds files to an EXT4, F2FS or NTFS partition</string>
     <string name="mode_upgrade">Upgrade an installation</string>
     <string name="mode_upgrade_summary">Keeps the user data</string>
+    <string name="mode_edit">Edit boot parameters</string>
+    <string name="mode_edit_summary">Changes the kernel command line of an installation, nothing else</string>
 
     <string name="target_disk">Choose the disk</string>
     <string name="target_beside">Choose the partition</string>
     <string name="target_upgrade">Choose the installation</string>
+    <string name="target_edit">Choose the installation</string>
     <string name="target_none">Nothing usable was found.</string>
     <string name="free">%1$s free</string>
     <string name="built">Built %1$s</string>
@@ -100,6 +103,9 @@
     <string name="reset_options_title">Reset the options?</string>
     <string name="reset_options_summary">The options on all tabs go back to what the live media has, and the custom parameters are removed. The storage and firmware choices stay.</string>
     <string name="reset_options_confirm">Reset</string>
+    <string name="reset_options_edit">Undo the changes</string>
+    <string name="reset_options_title_edit">Undo the changes?</string>
+    <string name="reset_options_summary_edit">The options on all tabs go back to the boot parameters the installation has now.</string>
     <string name="ok">OK</string>
     <string name="graphics_auto">Automatic</string>
     <string name="graphics_auto_summary">The GPU with Mesa, when the graphics card is supported</string>
@@ -183,17 +189,25 @@
     <string name="confirm_type">Type %1$s to confirm</string>
     <string name="confirm_beside">%1$s will be installed on %2$s.</string>
     <string name="confirm_upgrade">The installation on %1$s will be upgraded to %2$s.</string>
+    <string name="confirm_title_edit">Ready to save</string>
+    <string name="confirm_edit">The boot parameters of the installation on %1$s will be changed. Its next start uses them.</string>
 
     <string name="progress_title">Installing</string>
     <string name="progress_done">The installation finished</string>
     <string name="done_title">Installed</string>
     <string name="done_message">Restart now. Leave the installation media in until the computer has shut down: the running system may still be using it. Remove it before the computer starts again.\n\nThe log of the installation is saved as installer.log next to the installed system.</string>
     <string name="failed_title">The installation failed</string>
+    <string name="progress_title_edit">Saving</string>
+    <string name="progress_done_edit">The boot parameters were saved</string>
+    <string name="done_title_edit">Saved</string>
+    <string name="done_message_edit">The next start of the installation uses the new boot parameters. Restart to try them.</string>
+    <string name="failed_title_edit">The change failed</string>
 
     <string name="save_log">Save log</string>
     <string name="back">Back</string>
     <string name="next">Next</string>
     <string name="install">Install</string>
+    <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="restart">Restart</string>
