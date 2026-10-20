@@ -1,0 +1,230 @@
+/*
+ * SPDX-FileCopyrightText: The LineageOS Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package device.mainline.generic.installer
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+
+//
+// DRM drivers: the display (card) and the GPU (render) can be chosen by the name of their driver
+//
+
+/** The drivers to choose from when none is found on this computer */
+private val COMMON_DRM_DRIVERS = listOf("i915", "xe", "amdgpu", "radeon", "nouveau", "virtio_gpu", "vmwgfx")
+
+private val DRM_DRIVER_NAME = Regex("[A-Za-z0-9_-]+")
+
+/**
+ * The driver for key (androidboot.prefer_drm_card_name=...): automatic (none), one of the found
+ * ones (common ones if none), or one written by hand
+ */
+@Composable
+fun DrmDriver(w: Wizard, title: Int, summary: Int, key: String, found: List<String>) {
+    val current = w.tokenValue(key)
+    val drivers = found.distinct().ifEmpty { COMMON_DRM_DRIVERS }
+    var other by remember { mutableStateOf(false) }
+    var otherText by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 4.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                FilterChip(
+                    selected = !other && current == null,
+                    onClick = { other = false; w.setToken(key, null) },
+                    label = { Text(stringResource(R.string.graphics_auto)) },
+                )
+            }
+            items(drivers.size) { i ->
+                FilterChip(
+                    selected = !other && current == drivers[i],
+                    onClick = { other = false; w.setToken(key, drivers[i]) },
+                    label = { Text(drivers[i]) },
+                )
+            }
+            item {
+                FilterChip(
+                    selected = other || (current != null && current !in drivers),
+                    onClick = {
+                        other = true
+                        otherText = current.orEmpty()
+                    },
+                    label = { Text(stringResource(R.string.serial_other)) },
+                )
+            }
+        }
+        if (other || (current != null && current !in drivers)) {
+            OutlinedTextField(
+                value = if (other) otherText else current.orEmpty(),
+                onValueChange = { v ->
+                    otherText = v.trim()
+                    if (otherText.matches(DRM_DRIVER_NAME)) w.setToken(key, otherText)
+                    else if (otherText.isEmpty()) w.setToken(key, null)
+                },
+                label = { Text(stringResource(R.string.drm_driver_name)) },
+                isError = otherText.isNotEmpty() && !otherText.matches(DRM_DRIVER_NAME),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+//
+// Serial ports: each use (kernel messages, Android shell, logcat) takes a port of its own, or none
+//
+
+/** A serial port or a virtio console (hvc0...), not a virtual terminal (tty0...) nor ttynull */
+fun isSerialPort(name: String) = when {
+    name.startsWith("hvc") -> name.length > 3 && name.drop(3).all(Char::isDigit)
+    name.startsWith("tty") -> name != "ttynull" && !name.drop(3).all(Char::isDigit)
+    else -> false
+}
+
+/** The port of a console= token of a serial port, without options like ,115200 */
+fun serialConsolePort(token: String) = token.takeIf { it.startsWith("console=") }
+    ?.removePrefix("console=")?.substringBefore(',')?.takeIf { isSerialPort(it) }
+
+/** The serial port of the kernel console; console=tty0 is the framebuffer console */
+private fun Wizard.kernelSerialPort() = tokens().mapNotNull { serialConsolePort(it) }.lastOrNull()
+
+private fun Wizard.setKernelSerialPort(port: String?) {
+    if (port == kernelSerialPort()) return
+    val rest = tokens().filter {
+        // 8250.nr_uarts=1 only registers ttyS0
+        serialConsolePort(it) == null && !(it == "8250.nr_uarts=1" && port != "ttyS0")
+    }
+    cmdline = (rest + listOfNotNull(port?.let { "console=$it" })).joinToString(" ")
+}
+
+private fun Wizard.setLogcatPort(port: String?) {
+    setToken("androidboot.seriallogging=", port)
+    if (port == null) setToken("androidboot.seriallogging.logcat_buffer=", null)
+}
+
+@Composable
+fun SerialPorts(w: Wizard) {
+    val detected = w.probe.serialPorts.toList()
+    val kernel = w.kernelSerialPort()
+    val shell = w.tokenValue("androidboot.console=")
+    val logcat = w.tokenValue("androidboot.seriallogging=")
+    // Found ones, and the ones the command line already uses
+    val ports = (detected + listOfNotNull(kernel, shell, logcat).filter { isSerialPort(it) }).distinct()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column {
+            SectionTitle(stringResource(R.string.serial_ports))
+            Hint(
+                if (detected.isEmpty()) stringResource(R.string.serial_none_found)
+                else stringResource(R.string.serial_found, detected.joinToString(", "))
+            )
+        }
+        SerialUse(R.string.serial_kernel, R.string.serial_kernel_summary, kernel, ports) { w.setKernelSerialPort(it) }
+        SerialUse(
+            R.string.android_console, R.string.android_console_summary, shell, ports,
+            extra = listOf(stringResource(R.string.android_console_screen) to "tty0"),
+            off = R.string.android_console_default,
+        ) { w.setToken("androidboot.console=", it) }
+        SerialUse(R.string.logcat_serial, R.string.logcat_summary, logcat, ports) { w.setLogcatPort(it) }
+        if (logcat != null) {
+            val buffers = listOf(
+                R.string.logcat_crash to "crash", R.string.logcat_default to "default", R.string.logcat_all to "all",
+            )
+            val buffer = w.tokenValue("androidboot.seriallogging.logcat_buffer=") ?: "crash"
+            ToggleRow(buffers, buffers.firstOrNull { it.second == buffer } ?: buffers.first(),
+                { stringResource(it.first) }) { w.setToken("androidboot.seriallogging.logcat_buffer=", it.second) }
+        }
+    }
+}
+
+/** One use of a serial port: off (null), one of extra (label to value), a port, or one written by hand */
+@Composable
+private fun SerialUse(
+    title: Int,
+    summary: Int,
+    current: String?,
+    ports: List<String>,
+    extra: List<Pair<String, String>> = emptyList(),
+    off: Int = R.string.serial_off,
+    onSelect: (String?) -> Unit,
+) {
+    var other by remember { mutableStateOf(false) }
+    var otherText by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 4.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                FilterChip(
+                    selected = !other && current == null,
+                    onClick = { other = false; onSelect(null) },
+                    label = { Text(stringResource(off)) },
+                )
+            }
+            items(extra.size + ports.size) { i ->
+                val (label, value) = extra.getOrNull(i) ?: (ports[i - extra.size] to ports[i - extra.size])
+                FilterChip(
+                    selected = !other && current == value,
+                    onClick = { other = false; onSelect(value) },
+                    label = { Text(label) },
+                )
+            }
+            item {
+                FilterChip(
+                    selected = other,
+                    onClick = {
+                        other = true
+                        otherText = current?.takeIf { isSerialPort(it) }.orEmpty()
+                    },
+                    label = { Text(stringResource(R.string.serial_other)) },
+                )
+            }
+        }
+        if (other) {
+            OutlinedTextField(
+                value = otherText,
+                onValueChange = { v ->
+                    otherText = v.trim()
+                    if (isSerialPort(otherText)) onSelect(otherText)
+                },
+                label = { Text(stringResource(R.string.serial_port_name)) },
+                supportingText = { Text(stringResource(R.string.serial_port_hint)) },
+                isError = otherText.isNotEmpty() && !isSerialPort(otherText),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
