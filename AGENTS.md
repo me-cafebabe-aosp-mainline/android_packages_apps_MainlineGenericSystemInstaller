@@ -108,16 +108,17 @@ everything) and the disk image must stay identical.
 
 | Path | What |
 |------|------|
-| `app/` | `SystemInstaller`: `MainActivity.kt` (the steps), `Wizard.kt` (the choices and their rules, the request), `*Screen(s).kt` (the pages), `Ui.kt` (building blocks), `Installer.kt` (binder), `BootReceiver.kt` (launcher icon on `ro.boot.live=1`), Settings > System entry in `AndroidManifest.xml` |
+| `app/` | `SystemInstaller`: `MainActivity.kt` (the steps), `Wizard.kt` (the choices and their rules, the request), `*Screen(s).kt` (the pages), `*Tab.kt` (the tabs of the options page), `Cmdline.kt` (the command line as tokens), `Ui.kt` (building blocks), `Installer.kt` (binder), `BootReceiver.kt` (launcher icon on `ro.boot.live=1`), Settings > System entry in `AndroidManifest.xml` |
 | `aidl/` | `ISystemInstaller`, `IProgressCallback`, parcelables |
 | `daemon/` | `systeminstallerd.cpp`, its `.rc` (lazy, `interface aidl`) |
-| `scripts/systeminstaller.sh` | Entry point: `probe`, `install-disk`, `install-beside`, `upgrade`, the options |
+| `scripts/systeminstaller.sh` | Entry point: `probe`, `install-disk`, `install-beside`, `upgrade`, `edit-cmdline`, the options |
 | `scripts/lib/common.sh` | Protocol, block device, mount and size helpers |
 | `scripts/lib/source.sh` | Finds what the running system was booted from |
 | `scripts/lib/probe.sh` | Disks, partitions, installations, system info, serial ports, graphics devices |
 | `scripts/lib/install.sh` | What both kinds of installation write: the system, the Android directory |
 | `scripts/lib/disk.sh` | Whole disk installations and upgrades |
 | `scripts/lib/beside.sh` | Installations beside another operating system, their boot entries |
+| `scripts/lib/edit.sh` | `edit-cmdline`: rewrites the parameters of the boot entries (`edit_read` and `edit_write` only use awk: test them on the host) |
 | `scripts/lib/layout.sh`, `bootcode.sh`, `grubcfg.sh` | Shared with the disk image build |
 | `scripts/make-diskimage.sh` | Disk image, on the build host |
 | `grub/` | `mkgrub.sh` and genrules: GRUB images from `prebuilts/bootmgr` (filegroups in its `Android.bp`) |

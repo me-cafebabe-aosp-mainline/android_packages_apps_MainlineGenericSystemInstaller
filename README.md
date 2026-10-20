@@ -17,6 +17,7 @@ running system can be the live ISO, or an installed system.
 | Whole disk | A disk, erased | GPT with the partitions of the chosen layout, GRUB for UEFI and BIOS |
 | Beside another operating system | An EXT4, F2FS or NTFS partition | The system as images in `/android-system-<device>`, boot entries |
 | Upgrade | An installation of either kind | Replaces the system, kernel, ramdisk and firmware, keeps the user data and the layout. Refuses an older build unless allowed |
+| Edit boot parameters | An installation of either kind, also the running one | Changes the kernel command line of its boot entries, nothing else |
 
 What gets installed is what the running system was booted from: the
 block devices mounted at `/system`, `/vendor` and the `_dlkm` mount
@@ -86,6 +87,23 @@ Boot entries:
 The filesystem must be directly on a partition or disk (`generic_init`
 does not find it on LVM or LUKS), and Secure Boot must be off.
 
+### Editing the boot parameters
+
+`edit-cmdline` rewrites the parameters on the `linux` lines of the boot
+entries, in every place the installation put them: `EFI/BOOT/grub.cfg` of
+a whole disk installation, and for one beside another operating system
+`EFI/<name>/grub.cfg` on the EFI system partition, `/etc/grub.d/35_<name>`
+of a Linux system on the partition (then its `update-grub`) or its block
+of `custom.cfg`. What the installer owns on those lines (`android_dir`,
+`android_dir_dev`, `mount_*`: where the installation is) is kept, also
+when the new command line has some, as are the titles, the entry with the
+user data in RAM and the rest of the files. The files of the running
+system are shared, not mounted a second time. An installation without
+boot entries (`--no-boot-entries`) cannot be edited.
+
+An upgrade does not keep the parameters of the installation: it writes
+those of the running system. Edit them again afterwards.
+
 ## Layout
 
 | Path | Content |
@@ -113,6 +131,7 @@ The scripts:
 | `lib/install.sh` | What both kinds of installation write: the system, the Android directory |
 | `lib/disk.sh` | Whole disk installations and upgrades |
 | `lib/beside.sh` | Installations beside another operating system, their boot entries |
+| `lib/edit.sh` | `edit-cmdline`: the parameters of the boot entries of an installation |
 | `lib/layout.sh`, `lib/bootcode.sh`, `lib/grubcfg.sh` | Shared with the disk image build: partitions, BIOS boot code, GRUB configuration |
 
 The app:
@@ -123,7 +142,9 @@ The app:
 | `Wizard.kt` | The choices, the rules between them, the request |
 | `ChoiceScreens.kt` | What to do, where, confirmation |
 | `PartitionsScreen.kt` | Whole disk: layout and partition sizes |
-| `OptionsScreen.kt` | Graphics and display options, boot options (they edit the kernel command line), serial ports, user data |
+| `OptionsScreen.kt` | The options, in tabs on a navigation rail: `GeneralTab.kt`, `SystemTab.kt`, `StorageTab.kt`, `GraphicsTab.kt`, `DebuggingTab.kt`, `CmdlineTab.kt` |
+| `OptionControls.kt`, `SerialPorts.kt` | The options that edit the kernel command line: switches, selections, graphics modes; serial ports and DRM cards |
+| `Cmdline.kt` | The command line as tokens: who owns each (the options, the media, the user), editing, reset |
 | `ProgressScreens.kt` | Progress and result |
 | `Ui.kt` | Building blocks, theme, formatting |
 | `Installer.kt`, `BootReceiver.kt` | The binder service; the launcher icon on a live boot |
@@ -143,6 +164,7 @@ systeminstaller install-beside --target nvme0n1p3
 systeminstaller install-beside --target nvme0n1p3 --userdata imgs --userdata-size 16384
 systeminstaller install-beside --target nvme0n1p3 --firmware linux
 systeminstaller upgrade --target sdb
+systeminstaller edit-cmdline --target sdb --cmdline "quiet androidboot.suspend=1"
 ```
 
 ## Logs
