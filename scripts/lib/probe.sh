@@ -22,7 +22,9 @@
 #           <usable: 1|0> <operating system> <why not> <firmware directory
 #           of a Linux system: 1|0>
 #   INSTALL <id> <disk|beside|package> <build date> <upgradable: 1|0>
-#           <why not>
+#           <why not> <editable: 1|0> <why not> <kernel command line>
+#           editable: the boot entries are found, see edit.sh; the command
+#           line is theirs, without what the installer owns
 #
 # "usable" is for a whole disk installation (DISK) or an installation
 # beside another operating system (PART).
@@ -163,7 +165,7 @@ probe_drm_devices() {
 
 probe() {
     local name device found src_disks busy d bytes usable why installed upgradable p disk fstype label free os m
-    local linuxfw need
+    local linuxfw need editable editwhy cmdline
     name=$(si_install_name)
     device=$(si_device)
     if source_find; then
@@ -222,7 +224,15 @@ probe() {
         else
             upgradable=1
         fi
-        printf 'INSTALL\t%s\tdisk\t%s\t%s\t%s\n' "$d" "$installed" "$upgradable" "$why"
+        editable=1
+        editwhy=
+        if ! cmdline=$(edit_disk_read "$d"); then
+            editable=0
+            cmdline=
+            editwhy="No boot entries of the installer were found"
+        fi
+        printf 'INSTALL\t%s\tdisk\t%s\t%s\t%s\t%s\t%s\t%s\n' "$d" "$installed" "$upgradable" "$why" \
+            "$editable" "$editwhy" "$cmdline"
     done
 
     for p in $(si_filesystems); do
@@ -250,10 +260,20 @@ probe() {
                 else
                     upgradable=1
                 fi
-                printf 'INSTALL\t%s\tbeside\t%s\t%s\t%s\n' "$p" "$installed" "$upgradable" "$why"
+                editable=1
+                editwhy=
+                if ! cmdline=$(edit_beside_read "$p" "$m"); then
+                    editable=0
+                    cmdline=
+                    editwhy="No boot entries of the installer were found"
+                fi
+                printf 'INSTALL\t%s\tbeside\t%s\t%s\t%s\t%s\t%s\t%s\n' "$p" "$installed" "$upgradable" "$why" \
+                    "$editable" "$editwhy" "$cmdline"
             fi
             if [ -d "$m/usr/lib/android-system/$device" ]; then
-                printf 'INSTALL\t%s\tpackage\t\t0\t%s\n' "$p" "Installed by a package, upgrade it with the package manager"
+                printf 'INSTALL\t%s\tpackage\t\t0\t%s\t0\t%s\t\n' "$p" \
+                    "Installed by a package, upgrade it with the package manager" \
+                    "Installed by a package, change its parameters in the GRUB configuration of the Linux system"
             fi
             si_umount "$m"
         fi

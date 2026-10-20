@@ -10,11 +10,13 @@
 #   systeminstaller install-disk --target <disk> [options]
 #   systeminstaller install-beside --target <partition> [options]
 #   systeminstaller upgrade --target <disk or partition> [options]
+#   systeminstaller edit-cmdline --target <disk or partition> --cmdline <text>
 #
 # Options, and the globals they set for the libraries:
 #
 #   --cmdline <text>            CMDLINE: kernel command line without the
-#                               boot method (default: the running one's)
+#                               boot method (default: the running one's;
+#                               edit-cmdline: required, may be empty)
 #   --system std_parts|imgs|imgs_ram
 #                               MOUNT_SYSTEM (install-disk, default std_parts)
 #   --userdata std_parts|imgs|bind_mount_dir
@@ -35,7 +37,7 @@
 #
 
 SI_ETC=${SI_ETC:-/system_ext/etc/systeminstaller}
-for lib in common layout bootcode grubcfg source probe install disk beside; do
+for lib in common layout bootcode grubcfg source probe install disk beside edit; do
     . "$SI_ETC/lib/$lib.sh"
 done
 
@@ -55,6 +57,7 @@ command=$1
 [ $# -gt 0 ] && shift
 TARGET=
 CMDLINE=
+CMDLINE_GIVEN=0
 MOUNT_SYSTEM=
 MOUNT_USERDATA=
 MOUNT_OVERLAY=
@@ -68,7 +71,7 @@ disk_only=
 while [ $# -gt 0 ]; do
     case $1 in
     --target) TARGET=$2; shift ;;
-    --cmdline) CMDLINE=$2; shift ;;
+    --cmdline) CMDLINE=$2; CMDLINE_GIVEN=1; shift ;;
     --system)
         opt_choice "$1" "$2" std_parts imgs imgs_ram
         MOUNT_SYSTEM=$2
@@ -117,7 +120,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ -n "$CMDLINE" ] || CMDLINE=$(si_default_cmdline)
+[ -n "$CMDLINE" ] || [ "$command" = edit-cmdline ] || CMDLINE=$(si_default_cmdline)
 if [ "$command" != install-disk ] && [ -n "$disk_only" ]; then
     si_die "Only for install-disk:$disk_only"
 fi
@@ -142,6 +145,10 @@ upgrade)
     else
         disk_upgrade "$TARGET"
     fi
+    ;;
+edit-cmdline)
+    [ "$CMDLINE_GIVEN" = 1 ] || si_die "edit-cmdline needs --cmdline"
+    edit_cmdline "$TARGET"
     ;;
 *)
     si_die "Unknown command $command"
