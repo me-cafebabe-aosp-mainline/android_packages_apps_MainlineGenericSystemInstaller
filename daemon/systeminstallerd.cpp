@@ -142,6 +142,10 @@ bool Arguments(const installer::InstallRequest& request, std::vector<std::string
             if (request.allowDowngrade) args->push_back("--allow-downgrade");
             if (!request.bootEntries) args->push_back("--no-boot-entries");
             break;
+        case installer::InstallRequest::MODE_EDIT:
+            // The command line may be empty: the script must not take its default then
+            args->insert(args->end(), {"edit-cmdline", "--target", request.target, "--cmdline", request.cmdline});
+            return true;
         default:
             return false;
     }
@@ -206,7 +210,10 @@ class SystemInstaller : public installer::BnSystemInstaller {
                                                          .kind = kind,
                                                          .buildDateUtc = ToInt64(f[3]),
                                                          .upgradable = f[4] == "1",
-                                                         .reason = f[5]});
+                                                         .reason = f[5],
+                                                         .editable = f.size() > 6 && f[6] == "1",
+                                                         .editReason = f.size() > 7 ? f[7] : "",
+                                                         .cmdline = f.size() > 8 ? f[8] : ""});
                     } else if (f[0] == "SERIAL" && f.size() >= 2) {
                         result->serialPorts.push_back(f[1]);
                     } else if (f[0] == "DRM" && f.size() >= 4) {

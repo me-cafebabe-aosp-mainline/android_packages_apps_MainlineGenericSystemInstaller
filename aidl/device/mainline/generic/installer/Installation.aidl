@@ -18,4 +18,9 @@ parcelable Installation {
     /** reason says why not */
     boolean upgradable;
     @utf8InCpp String reason;
+    /** The boot entries are found: the kernel command line can be changed. editReason says why not. */
+    boolean editable;
+    @utf8InCpp String editReason;
+    /** Of the boot entries, without what the installer owns (where the installation is) */
+    @utf8InCpp String cmdline;
 }

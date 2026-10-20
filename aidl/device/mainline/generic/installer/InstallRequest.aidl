@@ -15,10 +15,15 @@ parcelable InstallRequest {
     const int MODE_BESIDE = 1;
     /** Upgrade the installation target (a disk or a partition) */
     const int MODE_UPGRADE = 2;
+    /** Only change the kernel command line of the installation target (a disk or a partition) */
+    const int MODE_EDIT = 3;
 
     int mode;
     @utf8InCpp String target = "";
-    /** Kernel command line without the boot method, "" for the running one's */
+    /**
+     * Kernel command line without the boot method, "" for the running one's. MODE_EDIT: the new
+     * one of the installation, "" for none.
+     */
     @utf8InCpp String cmdline = "";
     /** MODE_DISK: androidboot.mount_system, "std_parts", "imgs" or "imgs_ram" */
     @utf8InCpp String mountSystem = "";
