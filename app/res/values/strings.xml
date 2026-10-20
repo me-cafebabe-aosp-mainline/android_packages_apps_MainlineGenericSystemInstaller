@@ -105,6 +105,8 @@
     <string name="opt_bootsplash_summary">A splash screen with the progress of starting</string>
     <string name="opt_virt_wifi">Ethernet as Wi-Fi</string>
     <string name="opt_virt_wifi_summary">Shows an Ethernet connection to apps as a Wi-Fi network (virt_wifi)</string>
+    <string name="opt_suspend">Suspend</string>
+    <string name="opt_suspend_summary">Lets the system enter suspend, which is blocked by default (androidboot.suspend)</string>
     <string name="opt_discrete_render">Render on the graphics card</string>
     <string name="opt_discrete_render_summary">With an integrated GPU on the display and a graphics card in a slot, render on the card and display through the integrated GPU</string>
     <string name="drm_card">Display driver</string>

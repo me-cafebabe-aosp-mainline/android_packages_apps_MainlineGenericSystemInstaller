@@ -151,6 +151,7 @@ private val BOOT_TOGGLES = listOf(
     BootToggle(R.string.opt_quiet, R.string.opt_quiet_summary, listOf("quiet")),
     BootToggle(R.string.opt_bootsplash, R.string.opt_bootsplash_summary, listOf("androidboot.bootsplash=1")),
     BootToggle(R.string.opt_virt_wifi, R.string.opt_virt_wifi_summary, listOf("androidboot.wifi_impl=virt_wifi")),
+    BootToggle(R.string.opt_suspend, R.string.opt_suspend_summary, listOf("androidboot.suspend=1")),
 )
 
 private val GRAPHICS_TOGGLES = listOf(
