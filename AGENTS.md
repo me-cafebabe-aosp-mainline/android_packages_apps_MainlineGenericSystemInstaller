@@ -48,8 +48,7 @@ everything) and the disk image must stay identical.
 
 ## Hard rules
 
-- No Android build, and no installation, without asking the human first
-  (`general` skill, "Rules for AI Agents"). An installation erases
+- No installation without asking the human first. An installation erases
   a disk or writes to a partition: only in the test environment the human
   named, after checking the target. The parts that run on the build host
   can be tested there (see below).
