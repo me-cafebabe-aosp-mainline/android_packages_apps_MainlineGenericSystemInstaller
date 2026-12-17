@@ -49,7 +49,7 @@ everything) and the disk image must stay identical.
 ## Hard rules
 
 - No Android build, and no installation, without asking the human first
-  (`hardware/mainline/common/docs/WORKFLOW.md`). An installation erases
+  (`general` skill, "Rules for AI Agents"). An installation erases
   a disk or writes to a partition: only in the test environment the human
   named, after checking the target. The parts that run on the build host
   can be tested there (see below).
@@ -102,7 +102,7 @@ everything) and the disk image must stay identical.
 - Commit subjects start with the subdirectory name only (`scripts: ...`,
   `app: ...`, `daemon: ...`), or no prefix for top level files. Concise
   body, then the `Assisted-by:` trailers, see
-  `hardware/mainline/common/docs/COMMIT_CONVENTIONS.md`.
+  the `git-commit-style` skill.
 
 ## Layout
 
@@ -141,7 +141,7 @@ Possible without Android:
 
 ## Testing in a virtual machine
 
-Only in one the human named (`hardware/mainline/common/docs/WORKFLOW.md`):
+Only in one the human named (`general` skill, "Rules for AI Agents"):
 
 - Boot the live ISO with `androidboot.insecure_adb=true` added to its
   GRUB entry, and run `systeminstaller` as root over adb. The app runs
